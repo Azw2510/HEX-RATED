@@ -40,3 +40,11 @@ assert.ok(vm.runInContext("searchRelevance('Jah Gibbs','Jahmyr Gibbs','DET','RB'
 assert.ok(vm.runInContext("searchRelevance('Gibs','Jahmyr Gibbs','DET','RB')>0",searchCtx));
 assert.ok(vm.runInContext("searchRelevance('Gibbs DET','Jahmyr Gibbs','DET','RB')>0",searchCtx));
 console.log('PASS: prior-only performance baseline, search relevance and browser script syntax');
+
+const reserveCheck=vm.runInContext(`(()=>{const ro='season,week,team,gsis_id,status,game_type\\n2026,1,DAL,a,ACT,REG\\n2026,2,DAL,a,IR,REG\\n2026,3,DAL,a,RES,REG';const inj='season,week,team,gsis_id,report_status,report_primary_injury,game_type\\n'+[1,2,3].flatMap(w=>['2026,'+w+',DAL,b,Questionable,Ankle,REG','2026,'+w+',DET,b,Questionable,Ankle,REG']).join('\\n');const games='season,week,game_type,home_team,away_team,home_score,away_score\\n'+[1,2,3].map(w=>'2026,'+w+',REG,DAL,DET,20,10').join('\\n');return JSON.stringify(injuryAvailability(ro,inj,games,2026,3).get('a'));})()`,ctx);
+assert.deepEqual(JSON.parse(reserveCheck),{n:2,missed:1,unknown:1});
+assert.ok(page.includes('Weekly numbers &amp; methodology'));assert.ok(page.includes('Points above or below prior-game expectation'));
+console.log('PASS: explicit IR, ambiguous reserve handling and separate performance charts');
+
+const talentNoCombine=vm.runInContext(`(()=>{const saved=aggregates;try{aggregates=Array.from({length:8},(_,i)=>({id:'tal'+i,pos:'WR',s:Array(6).fill(null)}));const combine='pfr_id,pos,forty,vertical,broad_jump,cone,shuttle,season\\n'+Array.from({length:40},(_,i)=>['p'+i,'WR',4.3+i*.01,40-i*.2,130-i*.4,6.5+i*.02,4+i*.01,2024].join(',')).join('\\n');const ids='gsis_id,pfr_id\\n'+Array.from({length:8},(_,i)=>'tal'+i+',p'+i).join('\\n');const stats='player_id,position,season,week,season_type,carries,targets,receptions,receiving_first_downs,receiving_10,receiving_fumbles\\n'+Array.from({length:8},(_,i)=>['tal'+i,'WR',2026,1,'REG',0,40,25,20-i,15-i,i].join(',')).join('\\n');const count=applyTalent(null,null,stats,2026,1);return JSON.stringify({count,first:aggregates[0].s[3],last:aggregates[7].s[3]});}finally{aggregates=saved;syncRatings();}})()`,ctx);
+const nc=JSON.parse(talentNoCombine);assert.equal(nc.count,8);assert.ok(nc.first>nc.last);assert.ok(page.includes('matchedComparison(active)'));console.log('PASS: Talent without combine and shared-axis comparison');
