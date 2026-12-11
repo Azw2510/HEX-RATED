@@ -167,6 +167,35 @@ nav button.active {
 .lineup-group .lean-row.is-starter { border: 1px solid #547932; border-radius: 8px; background: #1c2c22; }
 .lineup-group .is-starter .lean-player { font-size: clamp(17px, 4.5vw, 24px); }
 .lineup-group .lean-score small { display: block; text-align: right; font-size: 10px; }
+
+nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.status-line[hidden] { display: none; }
+body:has(#app:empty) .snowfall { display: none; }
+.roadmap { margin-top: 16px; }
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.roadmap-card {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--raised), var(--surface));
+}
+.roadmap-card:first-child {
+  grid-column: 1 / -1;
+  border-color: #598aa7;
+  background: linear-gradient(145deg, #1d4059, var(--surface) 75%);
+}
+.roadmap-card h3 { margin: 0; color: #dff3ff; font-size: 16px; }
+.roadmap-card:first-child h3 { color: var(--accent); }
+.roadmap-card p { margin: 5px 0 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 480px) {
+  nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roadmap-grid { grid-template-columns: 1fr; }
+}
 </style></head><body>
 <div class="snowfall" aria-hidden="true">
   <span style="--x:3%;--size:3px;--duration:8s;--delay:-2s;--opacity:0.4;--drift:14px"></span>
@@ -188,13 +217,13 @@ nav button.active {
   <header>
     <div class="wordmark"><span class="brand-mark" aria-hidden="true">⬡</span><h1>HEX-RATED</h1></div>
   </header>
-  <nav aria-label="Fantasy tools"><button id="draft" class="active" aria-current="page">Compare</button><button id="weekly">Start / Sit</button><button id="rosters">Rosters</button></nav>
-  <div class="status-line"><details><summary id="published">Loading player data…</summary><p class="note" id="data-note">Beta · Ratings and estimates are experimental.</p></details></div>
+  <nav aria-label="Fantasy tools"><button id="draft">Compare</button><button id="weekly">Start / Sit</button><button id="rosters">Rosters</button><button id="coming-soon">Coming Soon</button></nav>
+  <div class="status-line" hidden><details><summary id="published">Loading player data…</summary><p class="note" id="data-note">Beta · Ratings and estimates are experimental.</p></details></div>
   <div id="app"></div>
 </main><script>
 const labs=['Durability','Opportunity','Offense','Talent','Consistency','Efficiency'], weeklyLabs=['Workload','Matchup','Recent form','Health','Game script','Weather'], colors=['#FF303F','#168BFF','#A3FF12','#FF8A00'];
 const players=[['Jahmyr Gibbs','RB',[88,96,95,98,92,94]],['Bijan Robinson','RB',[90,94,80,98,88,97]],['Chuba Hubbard','RB',[82,91,68,80,86,93]],['Tony Pollard','RB',[86,83,54,80,70,78]],['Derrick Henry','RB',[88,87,86,92,78,74]],['Blake Corum','RB',[80,66,88,84,67,92]],['Jaylen Warren','RB',[78,76,62,86,74,94]],['Christian McCaffrey','RB',[50,97,88,97,90,84]],['KC Concepcion Jr.','WR',[82,72,68,84,69,81]],['Kenneth Walker III','RB',[64,88,86,94,80,98]],['Emmett Johnson','RB',[75,66,86,79,65,78]],['CeeDee Lamb','WR',[86,98,94,97,92,90]],['George Pickens','WR',[84,82,94,88,78,86]],['Malik Nabers','WR',[70,84,70,93,76,81]],['Stefon Diggs','WR',[76,72,65,86,69,73]],['Javonte Williams','RB',[null,null,null,null,null,null]],['DeVonta Smith','WR',[null,null,null,null,null,null]],['Luther Burden III','WR',[null,null,null,null,null,null]],['Carnell Tate','WR',[null,null,null,null,null,null]],['Ryan Flournoy','WR',[null,null,null,null,null,null]],['Jonah Coleman','RB',[null,null,null,null,null,null]],['Bhayshul Tuten','RB',[null,null,null,null,null,null]],['Rome Odunze','WR',[null,null,null,null,null,null]],['Jalen Coker','WR',[null,null,null,null,null,null]]];
-const demos={};let mode='draft',picks=[null,null,null,null],weekPicks=[null,null,null,null];const w={RB:[.2,.25,.1,.15,.15,.15],WR:[.15,.3,.15,.15,.15,.1],TE:[.15,.3,.15,.15,.15,.1],QB:[.1,.2,.2,.2,.2,.1]},ww=[.3,.3,.15,.15,.05,.05];const avg=(s,weights)=>Math.round(s.reduce((a,v,i)=>a+v*weights[i],0));const rated=i=>!!w[players[i][1]]&&players[i][2].some(Number.isFinite);
+const demos={};let mode=null,picks=[null,null,null,null],weekPicks=[null,null,null,null];const w={RB:[.2,.25,.1,.15,.15,.15],WR:[.15,.3,.15,.15,.15,.1],TE:[.15,.3,.15,.15,.15,.1],QB:[.1,.2,.2,.2,.2,.1]},ww=[.3,.3,.15,.15,.05,.05];const avg=(s,weights)=>Math.round(s.reduce((a,v,i)=>a+v*weights[i],0));const rated=i=>!!w[players[i][1]]&&players[i][2].some(Number.isFinite);
 const full=i=>rated(i)&&!!fullInputsFor(i)?.s.every(Number.isFinite);
 const partial=(s,weights)=>{let d=weights.reduce((a,v,i)=>a+(Number.isFinite(s[i])?v:0),0);return d?Math.round(s.reduce((a,v,i)=>a+(Number.isFinite(v)?v*weights[i]:0),0)/d):null};const ovr=i=>rated(i)?partial(players[i][2],w[players[i][1]]):null;const app=document.querySelector('#app');
 const normalize=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'');
@@ -236,12 +265,44 @@ function seasonStatClasses(values, row) {
 function renderStatsView(){if(!statView)return;const sel=current(), entries=sel.map((i,j)=>({i,j})).filter(x=>x.i!==null);if(!entries.length){closeStats();return}const selected=entries.find(x=>x.j===statView.j)||entries[0], shown=statView.compare?entries:[selected];app.innerHTML=`<section class="panel statsPage"><div class="controls"><button onclick="closeStats()">← Back</button><button onclick="statView.compare=!statView.compare;renderStatsView()">${statView.compare?'Single player':'Compare'}</button></div><h2>${statView.compare?'Season stats':`<span style="color:${colors[selected.j]}">${esc(players[selected.i][0])}</span> · Season stats`}</h2><p class="note">${season} · Full PPR</p>${statView.compare?'':`<div class="identity">${portrait(selected.i)}<div><small>HEX-SCORE</small><div style="font-size:28px;font-weight:800">${ovr(selected.i)??'—'}</div><small>${players[selected.i][4]?'Partial score':rated(selected.i)?'Demo score':'Unrated'}</small></div></div><select aria-label="Select player statistics" onchange="statView.j=Number(this.value);renderStatsView()">${entries.map(x=>`<option value="${x.j}" ${x.j===selected.j?'selected':''}>${esc(players[x.i][0])}</option>`).join('')}</select>`}<div class="scroll statsScroll"><table class="statsTable"><thead><tr><th>Statistic</th>${shown.map(x=>`<th style="color:${colors[x.j]}">${esc(players[x.i][0])}</th>`).join('')}</tr></thead><tbody>${statLabels.map((l,k)=>{const vals=shown.map(x=>statRows(x.i)[k]),classes=seasonStatClasses(vals,k);return `<tr><td>${l}</td>${vals.map((value,j)=>`<td class="${classes[j]}">${fmtStat(value)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>${shown.map(x=>seasonPerformanceChart(x.i,x.j)).join("")}<p class="note">Statistics reflect imported recorded player rows. ADP and advanced metrics are not connected.</p></section>`}
 function portrait(i){const r=roster.find(r=>r.i===i),url=r?.photo;if(!url)return '<span class="portrait" aria-label="No player portrait available" style="display:grid;place-items:center;color:#94a6b7;font-size:24px">♙</span>';return `<img class="portrait" src="${esc(url)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`}
 function showAxis(k){const d=document.getElementById('axis-'+k);if(d){d.closest('.model-details').open=true;d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'});}}
+function renderRoadmap() {
+  app.innerHTML = `<section class="panel roadmap" aria-label="Coming Soon">
+    <h2>Hydra Shards</h2>
+    <div class="roadmap-grid">
+      <article class="roadmap-card">
+        <h3>Pick ’Em</h3>
+        <p>Our predicted winner for every NFL game, with matchup insights for pick’em pools and betting research.</p>
+      </article>
+      <article class="roadmap-card">
+        <h3>Draft Radar</h3>
+        <p>Compare HEX-SCORE with average draft position to spot value picks.</p>
+      </article>
+      <article class="roadmap-card">
+        <h3>Injury Watch</h3>
+        <p>See who’s trending toward playing and which backups could gain touches.</p>
+      </article>
+      <article class="roadmap-card">
+        <h3>Weather &amp; Game Script</h3>
+        <p>See how weather, pace, and expected game flow could affect your lineup.</p>
+      </article>
+      <article class="roadmap-card">
+        <h3>Advanced Scouting</h3>
+        <p>Go deeper with red-zone usage, efficiency, and player tracking.</p>
+      </article>
+    </div>
+  </section>`;
+}
+
 function render(){if(statView){renderStatsView();return}document.querySelectorAll('nav button').forEach(button => {
   const selected = button.id === mode;
   button.classList.toggle('active', selected);
   if (selected) button.setAttribute('aria-current', 'page');
   else button.removeAttribute('aria-current');
-});if(mode==='weekly'){renderWeekly();return}if(mode==='data'){renderData();return}if(mode==='rosters'){renderRoster();return}if(mode==='board'){app.innerHTML='<section class="panel"><h2>HEX-SCORE rankings</h2><p class="note">Sorted by HR, not draft value. Imported ratings are partial when inputs are missing; legacy demo scores are labeled.</p>'+players.map((p,i)=>i).filter(rated).sort((a,b)=>(ovr(b)??-1)-(ovr(a)??-1)).map((i,j)=>`<div class="rank"><span class="pos">${j+1}</span><strong>${esc(players[i][0])} <small>${esc(players[i][1])}</small></strong><span class="num">${ovr(i)??'—'} <small>${players[i][4]?'Data · '+players[i][2].filter(Number.isFinite).length+'/6':'Demo'}</small></span></div>`).join('')+'</section>';return}
+});
+document.querySelector('.status-line').hidden = !mode || mode === 'coming-soon';
+if (!mode) { app.replaceChildren(); return; }
+if (mode === 'coming-soon') { renderRoadmap(); return; }
+if(mode==='weekly'){renderWeekly();return}if(mode==='data'){renderData();return}if(mode==='rosters'){renderRoster();return}if(mode==='board'){app.innerHTML='<section class="panel"><h2>HEX-SCORE rankings</h2><p class="note">Sorted by HR, not draft value. Imported ratings are partial when inputs are missing; legacy demo scores are labeled.</p>'+players.map((p,i)=>i).filter(rated).sort((a,b)=>(ovr(b)??-1)-(ovr(a)??-1)).map((i,j)=>`<div class="rank"><span class="pos">${j+1}</span><strong>${esc(players[i][0])} <small>${esc(players[i][1])}</small></strong><span class="num">${ovr(i)??'—'} <small>${players[i][4]?'Data · '+players[i][2].filter(Number.isFinite).length+'/6':'Demo'}</small></span></div>`).join('')+'</section>';return}
 let weekly=mode==='weekly',sel=current(),labels=weekly?weeklyLabs:sel.some(i=>i!==null&&players[i][1]==='QB')?['Durability','Volume','Passing','Scoring','Rushing','Protection']:labs,has=i=>i!==null&&(weekly?!!demos[i]:rated(i)),score=i=>weekly?demos[i].s:players[i][2],rating=i=>weekly?avg(score(i),ww):ovr(i),active=sel.map((i,j)=>({i,j})).filter(x=>has(x.i));let pt=(v,j)=>[180+105*v/99*Math.sin(j*Math.PI/3),145-105*v/99*Math.cos(j*Math.PI/3)],poly=s=>s.map((v,j)=>pt(v,j).join(',')).join(' ');
 let svg=`<svg class="chart" viewBox="0 0 360 290" role="group" aria-label="Interactive player comparison radar chart">${[20,40,60,80,99].map(v=>`<polygon points="${poly(Array(6).fill(v))}" fill="none" stroke="#354454"/>`).join('')}${labels.map((l,j)=>{let [x,y]=pt(99,j);return `<line x1="180" y1="145" x2="${x}" y2="${y}" stroke="#354454"/><circle cx="${x}" cy="${y}" r="9" fill="#354454" data-axis="${j}" tabindex="0" role="button" aria-label="Explain ${l}" onclick="showAxis(${j})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showAxis(${j})}"/>`}).join('')}${active.map(({i,j})=>`${score(i).every(Number.isFinite)?`<polygon points="${poly(score(i))}" fill="${colors[j]}" fill-opacity=".09" stroke="${colors[j]}" stroke-width="2.4"/>`:score(i).map((v,k)=>{const next=score(i)[(k+1)%6];if(!Number.isFinite(v)||!Number.isFinite(next))return "";const [x,y]=pt(v,k),[x2,y2]=pt(next,(k+1)%6);return `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${colors[j]}" stroke-width="2.4" stroke-dasharray="5 5"/>`}).join("")}${score(i).map((v,k)=>{if(!Number.isFinite(v))return '';let [x,y]=pt(v,k);return `<circle cx="${x}" cy="${y}" r="5" fill="${colors[j]}" data-axis="${k}" onclick="showAxis(${k})"/>`}).join('')}`).join('')}${labels.map((l,j)=>`<text x="${180+142*Math.sin(j*Math.PI/3)}" y="${149-130*Math.cos(j*Math.PI/3)}" fill="#e0e9f2" font-size="11" text-anchor="middle" data-axis="${j}" onclick="showAxis(${j})">${l} ▾</text>`).join('')}</svg>`;
 app.innerHTML=`<section class="panel"><div class="controls"><h2 style="margin:0">${weekly?'Weekly matchup demo':'Compare players'}</h2><button onclick="current().fill(null);render()" ${sel.some(i=>i!==null)?"":"disabled"}>Clear</button></div><div class="compare-layout"><div class="grid">${sel.map((i,j)=>`<div class="player" style="--c:${colors[j]}"><div class="slothead"><label class="slotlabel" for="search${j}">PLAYER ${j+1}</label>${i!==null?`<button aria-label="Remove player ${j+1}" onclick="clearSlot(${j})">×</button>`:''}</div><div class="searchbox"><input id="search${j}" type="text" autocomplete="off" placeholder="Search player…" value="${i===null?'':esc(players[i][0])}" oninput="searchSlot(${j},this.value)" onfocus="this.select();searchSlot(${j},'')"/><span class="arrow">▾</span></div><div class="suggestions" id="suggest${j}"></div>${i!==null?`<div class="identity">${portrait(i)}<div><div class="rating"><small>${weekly?'Weekly rating':'HEX-SCORE'}</small>${has(i)?rating(i):'—'} <small>${has(i)?'/ 99':''}</small></div><small>${esc(players[i][3]||'')} ${esc(players[i][1])} · ${weekly?'Weekly':players[i][4]?(full(i)?'Complete inputs · unvalidated':'Partial '+players[i][2].filter(Number.isFinite).length+'/6'):has(i)?'Demo':'Unrated'}</small></div></div>${weekly&&has(i)?`<small>${demos[i].p} demo PPR</small>`:''}${marketCard(i,j)}`:''}</div>`).join('')}</div><div class="radar-stage">${svg}${active.length?'':'<p class="note">Choose a rated player</p>'}</div></div>${matchedComparison(active)}${!weekly&&sel.some(i=>i!==null)?`<button class="statsLaunch" onclick="statView={j:current().findIndex(i=>i!==null),compare:true};renderStatsView();window.scrollTo(0,0)">Compare season statistics</button>`:''}<details class="model-details"><summary>Rating breakdown</summary>${labels.map((l,k)=>`<details class="axishelp" id="axis-${k}"><summary>${l} ${active.map(({i,j})=>`<span style="float:right;color:${colors[j]};margin-left:8px">${score(i)[k]??'—'}</span>`).join('')}</summary><p>${weekly?weekHelp[k]+' (demo only)':labels[1]==='Volume'?['Partial injury-related availability; early exits not measured','Pass attempts per recorded game','Yards/attempt, completion rate and interception avoidance (partial)','Passing TD/game and TD rate (partial)','Rushing yards, TDs and carries per recorded game (partial)','Sack avoidance proxy; not a pure line grade'][k]:explanations[k][1]}</p>${active.map(({i,j})=>`<p style="color:${colors[j]}">${esc(players[i][0])}: ${score(i)[k]??'Not calculated'}${k===3&&labels[1]!=='Volume'&&resolveAggregate(i)?.talent?` · skill ${resolveAggregate(i).talent.skill} (${resolveAggregate(i).talent.skillCoverage}% input coverage), athletic ${resolveAggregate(i).talent.athletic??'—'} (${resolveAggregate(i).talent.athleticCoverage}% drill coverage; combine ${resolveAggregate(i).talent.combineYear??'unavailable'}); planned input coverage ${resolveAggregate(i).talent.plannedCoverage??'—'}%`:''}${k===0&&resolveAggregate(i)?.durability?` · partial availability (${resolveAggregate(i).durability.current.missed} documented injury absences / ${resolveAggregate(i).durability.current.n} covered weeks; ${resolveAggregate(i).durability.coverage}% planned input weight)`:''}${!weekly&&!players[i][4]?' (demo)':''}</p>`).join('')}</details>`).join('')}${active.length?`<div class="scroll"><table><thead><tr><th>Attribute</th>${active.map(({i,j})=>`<th style="color:${colors[j]}">${esc(players[i][0].split(' ').pop())}</th>`).join('')}</tr></thead><tbody>${labels.map((l,k)=>`<tr><td>${l}</td>${active.map(({i,j})=>`<td class="${statValueClass(score(i)[k],active.map(a=>score(a.i)[k]))}">${score(i)[k]??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}</details></section>${weekly?`<section class="panel"><h2>Double FLEX recommendation</h2><p class="note">Fictional matchup only. Only players with demo projections are included.</p>${[...new Set(active.map(x=>x.i))].sort((a,b)=>demos[b].p-demos[a].p).map((i,j)=>`<div class="rank"><span class="tag">${j<2?'START':'SIT'}</span><strong>${esc(players[i][0])}</strong><span>${demos[i].p} PPR</span></div>`).join('')}</section>`:'<details class="panel model-details"><summary>Scouting methodology</summary><p class="note">Six 1–99 attributes, weighted by position. RB: 20 / 25 / 10 / 15 / 15 / 15%. WR: 15 / 30 / 15 / 15 / 15 / 10%. Scores and weights are provisional, not validated predictions. TE uses WR weights provisionally. QB uses its own six axes and weights 10 / 20 / 20 / 20 / 20 / 10%. QB grades use basic observed statistics only; advanced inputs pending. Missing axes have no dots or connecting lines. Selecting a different model clears incompatible comparisons.</p></details>'}`;
@@ -363,7 +424,7 @@ async function loadPublished(){const el=document.getElementById('published');try
 document.getElementById('data-note').textContent = `Updated ${new Date(d.publishedAt).toLocaleString()} · ${season} data through Week ${d.through}. Beta ratings and estimates are experimental.`;render();}catch(e){el.textContent='Published data unavailable. Please check back later. '+e.message;}}
 
 players.splice(0);
-for(const m of ['draft','weekly','rosters'])document.getElementById(m).onclick=()=>{statView=null;mode=m;render()};render();loadPublished();
+for(const m of ['draft','weekly','rosters','coming-soon'])document.getElementById(m).onclick=()=>{statView=null;mode=m;render()};render();loadPublished();
 
 function playoffRecommendation(active) {
   const notice = message => `<section class="lineup-call"><h3>Lineup call</h3><p class="note">${message}</p></section>`;
