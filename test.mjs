@@ -13,7 +13,7 @@ assert.ok(eligibility);
 const ui=vm.createContext({players:[['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE'],['DE','DE'],['OL','OL'],['K','K'],['Former','QB']],roster:Array.from({length:7},(_,i)=>({i}))});
 vm.runInContext(eligibility,ui);
 assert.equal(vm.runInContext('[0,1,2,3,4,5,6,7].map(fantasyEligible).join(",")',ui),'true,true,true,true,false,false,false,false');
-assert.ok(page.includes('fantasyEligible(i)&&normalize'));
+assert.ok(page.includes('const matches=rankedSearch(q)'));
 assert.ok(page.includes('fantasyEligible(r.i)?'));
 console.log('PASS: fantasy search eligibility and roster comparison controls');
 
@@ -31,3 +31,12 @@ assert.ok(page.includes('playoffRecommendation(active)'));console.log('PASS: wee
 
 const talentCheck=vm.runInContext(`(()=>{const saved=aggregates;try{aggregates=Array.from({length:8},(_,i)=>({id:'tal'+i,pos:'WR',s:Array(6).fill(null)}));const combine='pfr_id,pos,forty,vertical,broad_jump,cone,shuttle,season\\n'+Array.from({length:40},(_,i)=>['p'+i,'WR',4.3+i*.01,40-i*.2,130-i*.4,6.5+i*.02,4+i*.01,2024].join(',')).join('\\n');const ids='gsis_id,pfr_id\\n'+Array.from({length:8},(_,i)=>'tal'+i+',p'+i).join('\\n');const stats='player_id,position,season,week,season_type,carries,targets,receptions,receiving_first_downs,receiving_10,receiving_fumbles\\n'+Array.from({length:8},(_,i)=>['tal'+i,'WR',2026,1,'REG',0,40,25,20-i,15-i,i].join(',')).join('\\n');const count=applyTalent(combine,ids,stats,2026,1);return JSON.stringify({count,first:aggregates[0].s[3],last:aggregates[7].s[3]});}finally{aggregates=saved;syncRatings();}})()`,ctx);
 const tc=JSON.parse(talentCheck);assert.equal(tc.count,8);assert.ok(tc.first>tc.last);assert.ok(tc.first<=99&&tc.last>=1);console.log('PASS: Talent ID joins, positional grades and skill/athletic blend');
+
+const trend=vm.runInContext(`performanceTrend([{week:1,ppr:10},{week:2,ppr:20},{week:3,ppr:30},{week:4,ppr:46},{week:5,ppr:99}],5)`,ctx);
+assert.equal(trend.points.length,4);assert.equal(trend.points[3].expected,20);assert.equal(trend.points[3].delta,26);assert.equal(trend.boom,1);
+const script=page.split('<script>')[1].split('</script>')[0];new vm.Script(script);assert.equal(page.split('</html>')[1].trim(),'');
+const searchCtx=vm.createContext({});vm.runInContext(script.split('\n').filter(l=>l.startsWith('const normalize=')||l.startsWith('function nameDistance(')||l.startsWith('function searchRelevance(')).join('\n'),searchCtx);
+assert.ok(vm.runInContext("searchRelevance('Jah Gibbs','Jahmyr Gibbs','DET','RB')>searchRelevance('Jah Gibbs','Joe Flacco','CIN','QB')",searchCtx));
+assert.ok(vm.runInContext("searchRelevance('Gibs','Jahmyr Gibbs','DET','RB')>0",searchCtx));
+assert.ok(vm.runInContext("searchRelevance('Gibbs DET','Jahmyr Gibbs','DET','RB')>0",searchCtx));
+console.log('PASS: prior-only performance baseline, search relevance and browser script syntax');
