@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o HEX-RATED-central-publishing.zip site/index.html
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
