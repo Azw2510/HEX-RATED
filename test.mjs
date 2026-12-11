@@ -16,3 +16,8 @@ assert.equal(vm.runInContext('[0,1,2,3,4,5,6,7].map(fantasyEligible).join(",")',
 assert.ok(page.includes('fantasyEligible(i)&&normalize'));
 assert.ok(page.includes('fantasyEligible(r.i)?'));
 console.log('PASS: fantasy search eligibility and roster comparison controls');
+
+const qbtest=vm.runInContext(`players.splice(0);history=[];ingestSleeper({'1':{team:'DET',position:'QB',full_name:'QB One',gsis_id:'q1',active:true},'2':{team:'DAL',position:'QB',full_name:'QB Two',gsis_id:'q2',active:true},'3':{team:'DET',position:'TE',full_name:'TE One',gsis_id:'t1',active:true},'4':{team:'DAL',position:'TE',full_name:'TE Two',gsis_id:'t2',active:true}});const h='player_id,player_display_name,position,season,week,season_type,team,opponent_team,fantasy_points_ppr,carries,targets,rushing_yards,receiving_yards,rushing_tds,receiving_tds,receptions,attempts,passing_yards,completions,passing_tds,interceptions,sacks_suffered';const input=h+'\\n'+[1,2,3,4].flatMap(w=>['q1,QB One,QB,2026,'+w+',REG,DET,DAL,25,5,0,40,0,1,0,0,35,280,25,2,0,1','q2,QB Two,QB,2026,'+w+',REG,DAL,DET,12,2,0,10,0,0,0,0,25,150,15,1,1,3','t1,TE One,TE,2026,'+w+',REG,DET,DAL,15,0,8,0,60,0,1,5,0,0,0,0,0,0','t2,TE Two,TE,2026,'+w+',REG,DAL,DET,8,0,5,0,30,0,0,3,0,0,0,0,0,0']).join('\\n');history=readHistory(input);importStats(input);JSON.stringify(players.map((p,i)=>({pos:p[1],s:p[2],hr:ovr(i)})))`,ctx);
+const profiles=JSON.parse(qbtest);assert.equal(profiles[0].s[0],null);assert.equal(profiles[0].s.filter(Number.isFinite).length,5);assert.ok(profiles[0].hr>profiles[1].hr);assert.ok(profiles[2].hr>profiles[3].hr);assert.equal(profiles[2].s[3],null);
+assert.ok(!page.includes('poly(score(i).map(v=>v??0))'));
+console.log('PASS: QB/TE provisional grades and missing-axis rendering');
