@@ -1,0 +1,23 @@
+name: V5 live data audit
+on:
+  push:
+    branches: [v5-scoring-foundation]
+    paths: ['scripts/audit_nfl.py', '.github/workflows/v5-data-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/audit_nfl.py 2026
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nfl-audit
+          path: audit-output/nfl-audit.json
