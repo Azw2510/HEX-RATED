@@ -196,6 +196,35 @@ body:has(#app:empty) .snowfall { display: none; }
   nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roadmap-grid { grid-template-columns: 1fr; }
 }
+
+.atlas-credit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: #c3dbed;
+  font-size: clamp(10px, 2.8vw, 13px);
+  white-space: nowrap;
+}
+.atlas-credit strong { color: #eef8ff; }
+.atlas-art {
+  width: min(100%, 480px);
+  margin: 14px auto 0;
+}
+.atlas-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  mask-image: linear-gradient(#000 85%, transparent);
+}
+@media (max-width: 400px) {
+  header { column-gap: 8px; }
+  .wordmark { gap: 8px; }
+  .wordmark h1 { font-size: clamp(16px, 5vw, 19px); }
+  .brand-mark { width: 40px; }
+  .atlas-credit { gap: 4px; }
+}
 </style></head><body>
 <div class="snowfall" aria-hidden="true">
   <span style="--x:3%;--size:3px;--duration:8s;--delay:-2s;--opacity:0.4;--drift:14px"></span>
@@ -216,10 +245,14 @@ body:has(#app:empty) .snowfall { display: none; }
 <main>
   <header>
     <div class="wordmark"><span class="brand-mark" aria-hidden="true">⬡</span><h1>HEX-RATED</h1></div>
+    <div class="atlas-credit"><span aria-hidden="true">🤖</span><span>Powered by <strong>Atlas</strong></span></div>
   </header>
   <nav aria-label="Fantasy tools"><button id="draft">Compare</button><button id="weekly">Start / Sit</button><button id="rosters">Rosters</button><button id="coming-soon">Coming Soon</button></nav>
   <div class="status-line" hidden><details><summary id="published">Loading player data…</summary><p class="note" id="data-note">Beta · Ratings and estimates are experimental.</p></details></div>
   <div id="app"></div>
+  <figure class="atlas-art">
+    <img src="./assets/atlas.webp" width="1024" height="1280" alt="Atlas, a silver robot quarterback wearing a navy helmet with a Hydra crest">
+  </figure>
 </main><script>
 const labs=['Durability','Opportunity','Offense','Talent','Consistency','Efficiency'], weeklyLabs=['Workload','Matchup','Recent form','Health','Game script','Weather'], colors=['#FF303F','#168BFF','#A3FF12','#FF8A00'];
 const players=[['Jahmyr Gibbs','RB',[88,96,95,98,92,94]],['Bijan Robinson','RB',[90,94,80,98,88,97]],['Chuba Hubbard','RB',[82,91,68,80,86,93]],['Tony Pollard','RB',[86,83,54,80,70,78]],['Derrick Henry','RB',[88,87,86,92,78,74]],['Blake Corum','RB',[80,66,88,84,67,92]],['Jaylen Warren','RB',[78,76,62,86,74,94]],['Christian McCaffrey','RB',[50,97,88,97,90,84]],['KC Concepcion Jr.','WR',[82,72,68,84,69,81]],['Kenneth Walker III','RB',[64,88,86,94,80,98]],['Emmett Johnson','RB',[75,66,86,79,65,78]],['CeeDee Lamb','WR',[86,98,94,97,92,90]],['George Pickens','WR',[84,82,94,88,78,86]],['Malik Nabers','WR',[70,84,70,93,76,81]],['Stefon Diggs','WR',[76,72,65,86,69,73]],['Javonte Williams','RB',[null,null,null,null,null,null]],['DeVonta Smith','WR',[null,null,null,null,null,null]],['Luther Burden III','WR',[null,null,null,null,null,null]],['Carnell Tate','WR',[null,null,null,null,null,null]],['Ryan Flournoy','WR',[null,null,null,null,null,null]],['Jonah Coleman','RB',[null,null,null,null,null,null]],['Bhayshul Tuten','RB',[null,null,null,null,null,null]],['Rome Odunze','WR',[null,null,null,null,null,null]],['Jalen Coker','WR',[null,null,null,null,null,null]]];
@@ -300,6 +333,7 @@ function render(){if(statView){renderStatsView();return}document.querySelectorAl
   else button.removeAttribute('aria-current');
 });
 document.querySelector('.status-line').hidden = !mode || mode === 'coming-soon';
+document.querySelector('.atlas-art').hidden = Boolean(mode);
 if (!mode) { app.replaceChildren(); return; }
 if (mode === 'coming-soon') { renderRoadmap(); return; }
 if(mode==='weekly'){renderWeekly();return}if(mode==='data'){renderData();return}if(mode==='rosters'){renderRoster();return}if(mode==='board'){app.innerHTML='<section class="panel"><h2>HEX-SCORE rankings</h2><p class="note">Sorted by HR, not draft value. Imported ratings are partial when inputs are missing; legacy demo scores are labeled.</p>'+players.map((p,i)=>i).filter(rated).sort((a,b)=>(ovr(b)??-1)-(ovr(a)??-1)).map((i,j)=>`<div class="rank"><span class="pos">${j+1}</span><strong>${esc(players[i][0])} <small>${esc(players[i][1])}</small></strong><span class="num">${ovr(i)??'—'} <small>${players[i][4]?'Data · '+players[i][2].filter(Number.isFinite).length+'/6':'Demo'}</small></span></div>`).join('')+'</section>';return}
