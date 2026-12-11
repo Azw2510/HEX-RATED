@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 const engine=await fs.readFile(new URL('./engine.js',import.meta.url),'utf8');
-const ctx=vm.createContext({console,document:{querySelector:()=>({})}});
+const ctx=vm.createContext({console,document:{querySelector:()=>({}),readyState:'loading',addEventListener:()=>{}}});
 vm.runInContext(engine,ctx);
 const run=(code,inputs={})=>{Object.assign(ctx,inputs);return vm.runInContext(code,ctx);};
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error(`${url}: HTTP ${r.status}`);return r.text();}
