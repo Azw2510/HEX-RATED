@@ -174,3 +174,19 @@ function weeklyEstimate(recent,seasonRows,def,pos){
  const estimate=Math.max(0,base+adjustment);
  return {points:Math.round(estimate*10)/10,baseline:Math.round(base*10)/10,adjustment:Math.round(adjustment*10)/10,recentN:r.length,seasonN:s.length,model:'experimental recent/season PPR baseline + bounded matchup adjustment'};
 }
+
+function applyTalent(combineText,idsText,statsText,year,through){
+ const combine=csvObjects(combineText,['pfr_id','pos','forty','vertical','broad_jump','cone','shuttle','season']);
+ const ids=csvObjects(idsText,['gsis_id','pfr_id']);
+ const stats=csvObjects(statsText,['player_id','position','season','week','season_type','carries','targets','receptions']);
+ const idMap=new Map(),duplicates=new Set();
+ for(const r of ids)if(r.gsis_id&&r.pfr_id){if(idMap.has(r.gsis_id)&&idMap.get(r.gsis_id)!==r.pfr_id)duplicates.add(r.gsis_id);idMap.set(r.gsis_id,r.pfr_id);}
+ const drills=[['forty',35,-1],['vertical',15,1],['broad_jump',20,1],['cone',15,-1],['shuttle',15,-1]];
+ const cm=combine.filter(r=>+r.season<=year&&['RB','WR','TE'].includes(r.pos)&&r.pfr_id);
+ const athlete=new Map();
+ for(const g of aggregates){if(!g.s||g.pos==='QB'||duplicates.has(g.id))continue;const matches=cm.filter(r=>r.pfr_id===idMap.get(g.id)&&r.pos===g.pos);if(matches.length!==1)continue;const row=matches[0],pool=cm.filter(r=>r.pos===g.pos&&+r.season>=year-15);let parts=[];for(const [key,w,dir] of drills){const v=num(row[key]);const values=pool.map(r=>num(r[key])).filter(x=>x!==null&&x>0).map(x=>dir*x);if(v!==null&&v>0&&values.length>=30)parts.push([percentile(dir*v,values),w]);}const weight=parts.reduce((a,x)=>a+x[1],0);if(weight>=60)athlete.set(g.id,{score:Math.round(parts.reduce((a,x)=>a+x[0]*x[1],0)/weight),coverage:weight,year:+row.season});}
+ const groups=new Map();for(const r of stats){if(+r.season!==year||+r.week>through||r.season_type!=='REG'||!r.player_id)continue;if(!groups.has(r.player_id))groups.set(r.player_id,[]);groups.get(r.player_id).push(r);}
+ const metrics=g=>{const rs=groups.get(g.id)||[];const total=k=>rs.length&&rs.every(r=>num(r[k])!==null)?rs.reduce((a,r)=>a+num(r[k]),0):null;const c=total('carries'),t=total('targets'),rec=total('receptions');const rate=(k,d,min)=>{const n=total(k);return n!==null&&d>=min?n/d:null;};return g.pos==='RB'?[rate('rushing_first_downs',c,40),rate('rushing_10',c,40),rate('rushing_fumbles',c,40)===null?null:-rate('rushing_fumbles',c,40)]:[rate('receiving_first_downs',t,20),rate('receiving_10',t,20),rate('receiving_fumbles',rec,15)===null?null:-rate('receiving_fumbles',rec,15)];};
+ const eligible=aggregates.filter(g=>g.s&&['RB','WR','TE'].includes(g.pos));const mm=new Map(eligible.map(g=>[g.id,metrics(g)]));
+ let count=0;for(const g of eligible){const a=athlete.get(g.id);const m=mm.get(g.id),pool=eligible.filter(x=>x.pos===g.pos).map(x=>mm.get(x.id));const ranks=m.map((v,k)=>{const p=pool.map(x=>x[k]).filter(Number.isFinite);return p.length>=8?percentile(v,p):null;});const ws=[45,35,20],coverage=ranks.reduce((s,v,k)=>s+(Number.isFinite(v)?ws[k]:0),0);const skill=coverage>=65?Math.round(ranks.reduce((s,v,k)=>s+(Number.isFinite(v)?v*ws[k]:0),0)/coverage):null;if(!a||skill===null)continue;g.s[3]=Math.round(.6*skill+.4*a.score);g.talent={model:'provisional game skill and historical combine proxy',skill,skillCoverage:coverage,athletic:a.score,athleticCoverage:a.coverage,combineYear:a.year};count++;}syncRatings();return count;
+}
