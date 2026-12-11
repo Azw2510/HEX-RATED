@@ -194,6 +194,6 @@ function applyTalent(combineText,idsText,statsText,year,through){
 function performanceTrend(rows,cutoff=Infinity){
  const sorted=rows.filter(r=>r.week<cutoff&&Number.isFinite(r.ppr)).slice().sort((a,b)=>a.week-b.week),prior=[],points=[];
  for(const r of sorted){const expected=prior.length>=3?.65*mean(prior.slice(-4))+.35*mean(prior):null;points.push({week:r.week,actual:r.ppr,expected,delta:expected===null?null:r.ppr-expected});prior.push(r.ppr);}
- const evaluated=points.filter(r=>r.delta!==null),recent=evaluated.slice(-6),boom=recent.filter(r=>r.delta>=5).length,bust=recent.filter(r=>r.delta<=-5).length;
- return {points,n:recent.length,boom,bust,bias:recent.length>=3?mean(recent.map(r=>r.delta)):null};
+ const evaluated=points.filter(r=>r.delta!==null),recent=evaluated.slice(-6),summarize=rs=>({n:rs.length,boom:rs.filter(r=>r.delta>=5).length,bust:rs.filter(r=>r.delta<=-5).length,bias:rs.length?mean(rs.map(r=>r.delta)):null});
+ return {points,...summarize(recent),bias:recent.length>=3?mean(recent.map(r=>r.delta)):null,season:summarize(evaluated)};
 }
