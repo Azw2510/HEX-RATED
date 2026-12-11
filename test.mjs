@@ -40,3 +40,8 @@ assert.ok(vm.runInContext("searchRelevance('Jah Gibbs','Jahmyr Gibbs','DET','RB'
 assert.ok(vm.runInContext("searchRelevance('Gibs','Jahmyr Gibbs','DET','RB')>0",searchCtx));
 assert.ok(vm.runInContext("searchRelevance('Gibbs DET','Jahmyr Gibbs','DET','RB')>0",searchCtx));
 console.log('PASS: prior-only performance baseline, search relevance and browser script syntax');
+
+const reserveCheck=vm.runInContext(`(()=>{const ro='season,week,team,gsis_id,status,game_type\\n2026,1,DAL,a,ACT,REG\\n2026,2,DAL,a,IR,REG\\n2026,3,DAL,a,RES,REG';const inj='season,week,team,gsis_id,report_status,report_primary_injury,game_type\\n'+[1,2,3].flatMap(w=>['2026,'+w+',DAL,b,Questionable,Ankle,REG','2026,'+w+',DET,b,Questionable,Ankle,REG']).join('\\n');const games='season,week,game_type,home_team,away_team,home_score,away_score\\n'+[1,2,3].map(w=>'2026,'+w+',REG,DAL,DET,20,10').join('\\n');return JSON.stringify(injuryAvailability(ro,inj,games,2026,3).get('a'));})()`,ctx);
+assert.deepEqual(JSON.parse(reserveCheck),{n:2,missed:1,unknown:1});
+assert.ok(page.includes('Weekly numbers &amp; methodology'));assert.ok(page.includes('Points above or below prior-game expectation'));
+console.log('PASS: explicit IR, ambiguous reserve handling and separate performance charts');
