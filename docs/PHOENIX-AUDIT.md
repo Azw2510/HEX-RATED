@@ -30,3 +30,30 @@ Schedule-aware polling with source-specific freshness; configurable scoring; ind
 
 ## Progress
 Stage 1 partial: tree, branch names, README, build, tests and workflow inspected. Remaining: full engine/UI, archive/assets, branch diffs, actual workflow logs, data licensing and live statistical verification. Stage 2–4 not started. No runtime tests executed at this checkpoint. Do not treat this document as audit completion.
+
+## 2026-12-15 divergence checkpoint
+GitHub compare main...branch, ahead/behind:
+- atlas-landing: 0: 3
+- homepage-snowfall: 0: 15
+- interface-refresh: 0: 11
+- menu-and-hydra-roadmap: 0: 5
+- playoff-start-sit: 0: 52
+- rating-integrity-diagnostics: 0: 25
+- season-boom-bust-totals: 0: 27
+- season-stat-accuracy: 0: 1
+- season-stats-colors: 0: 9
+- smart-search-performance: 0: 43
+- start-sit-first: 0: 7
+- talent-engine: 0: 48
+- track-site-source: 0: 69
+- v4-1-fantasy-search: 0: 65
+- v4-2-1-durability: 0: 56
+- v4-2-hex-foundation: 0: 61
+- v4-5-accuracy-charts: 0: 35
+- v5-scoring-foundation: 16: 21
+- v5-unified-engine: 1: 16
+- project-phoenix: 1: 0
+17 historical branches have no unique commits; retain history. v5-unified-engine has unique site/index.html changes, review pending. v5-scoring-foundation has eight changed paths; reviewed seven non-engine files. Evidence: https://github.com/Azw2510/HEX-RATED/compare/main...v5-scoring-foundation
+Keep concepts: SQLite player/season/week primary key, SHA256 source manifest, integrity gate and atomic rename; chronological prediction ledger and no monetization before 2029. Rebuild scripts/audit_nfl.py (19cfb4fff0be9980f1f0e3490cdd792e090dd241): name matching for benchmarks, single source. Rebuild scripts/build_career_db.py (c981933d4cb096958ce7823d384e29c41f560e92): hardcoded week 1–18, excludes playoffs, requires all seasons since 1999, no retries or freshness timestamps. Neither independently verifies stats. Rebuild three v5 workflows: hardcoded 2026, branch triggers, artifact-only output, no autonomous schedule; preserve read-only validation permissions. Rebuild tests/v5-foundation.test.cjs: preserve duplicate rejection, scoring order and durability uncertainty cases; legacy function extraction is not end-to-end testing. Preserve docs/ROADMAP-2029.md product principles.
+New requirements: individual kickoff locks, stop weather polling at kickoff, pregame roof/weather, permitted insider feeds with reported versus confirmed status, X Spotlight deferred. Preserve prediction snapshots.
+Stage 1 remains open: divergent engine/UI review, archive/image review, licensing, workflow logs and live verification. Documentation checkpoint only; no runtime tests or production changes.
