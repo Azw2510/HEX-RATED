@@ -147,16 +147,19 @@ function renderWeekly(){const profiles=weeklyProfiles(),sel=weekPicks,active=sel
 
 
  // Durability v1: documented injury-related unavailability, not a medical risk prediction.
-function injuryAvailability(rosterText,injuryText,gamesText,year,through){
+function injuryAvailability(rosterText,injuryText,gamesText,year,through,allowPartial=false){
  const rr=csvObjects(rosterText,['season','week','team','gsis_id','status']);
  const ir=csvObjects(injuryText,['season','week','team','gsis_id','report_status','report_primary_injury']);
  const gg=csvObjects(gamesText,['season','week','game_type','home_team','away_team','home_score','away_score']);
  const played=new Set(),coverage=new Set(),reports=new Map(),out=new Map();
  for(const g of gg)if(+g.season===year&&g.game_type==='REG'&&+g.week<=through&&num(g.home_score)!==null&&num(g.away_score)!==null)for(const t of [g.home_team,g.away_team])played.add(teamNorm(t)+'|'+g.week);
  for(const r of ir){if(+r.season!==year||(r.season_type||r.game_type)!=='REG'||!r.gsis_id)continue;const t=teamNorm(r.team)+'|'+r.week;if(!played.has(t))continue;coverage.add(t);const key=r.gsis_id+'|'+t;const old=reports.get(key);if(!old||String(r.date_modified||'')>=String(old.date_modified||''))reports.set(key,r);}
- if(coverage.size<played.size*.8||!played.size)throw Error('Insufficient injury report coverage '+year);
+ if(!played.size||(!allowPartial&&coverage.size<played.size*.8))throw Error('Insufficient injury report coverage '+year);
  const candidates=new Map();
- for(const r of rr){if(+r.season!==year||(r.game_type||r.season_type)!=='REG'||!r.gsis_id)continue;const t=teamNorm(r.team)+'|'+r.week;if(!played.has(t)||!coverage.has(t))continue;const report=reports.get(r.gsis_id+'|'+t),status=String(r.status).toUpperCase(),reason=String(report?.report_primary_injury||'').trim();const medical=reason&&!/rest|personal|not injury related|non-injury|suspension|disciplin/i.test(reason);const missed=['IR','PUP','RSN','INJ','INJURED RESERVE','RESERVE/INJURED','RESERVE/PUP'].includes(status)||(medical&&String(report?.report_status).toLowerCase()==='out'&&['ACT','INA','RES'].includes(status));const ambiguous=!missed&&['RES','INA'].includes(status);if(!missed&&!ambiguous&&status!=='ACT')continue;const key=r.gsis_id+'|'+r.week;if(!candidates.has(key))candidates.set(key,{id:r.gsis_id,missed:!!missed,ambiguous});else if(missed){candidates.get(key).missed=true;candidates.get(key).ambiguous=false;}}
+ for(const r of rr){if(+r.season!==year||(r.game_type||r.season_type)!=='REG'||!r.gsis_id)continue;const t=teamNorm(r.team)+'|'+r.week;if(!played.has(t))continue;const status=String(r.status).toUpperCase();
+  const injuredReserve=['IR','PUP','RSN','INJ','INJURED RESERVE','RESERVE/INJURED','RESERVE/PUP'].includes(status);
+  if(!coverage.has(t)&&!(allowPartial&&injuredReserve))continue;
+  const report=reports.get(r.gsis_id+'|'+t),reason=String(report?.report_primary_injury||'').trim();const medical=reason&&!/rest|personal|not injury related|non-injury|suspension|disciplin/i.test(reason);const missed=injuredReserve||(medical&&String(report?.report_status).toLowerCase()==='out'&&['ACT','INA','RES'].includes(status));const ambiguous=!missed&&['RES','INA'].includes(status);if(!missed&&!ambiguous&&status!=='ACT')continue;const key=r.gsis_id+'|'+r.week;if(!candidates.has(key))candidates.set(key,{id:r.gsis_id,missed:!!missed,ambiguous});else if(missed){candidates.get(key).missed=true;candidates.get(key).ambiguous=false;}}
  for(const x of candidates.values()){const g=out.get(x.id)||{n:0,missed:0};if(x.ambiguous){g.unknown=(g.unknown||0)+1;}else{g.n++;g.missed+=Number(x.missed);}out.set(x.id,g);}return out;
 }
 function applyDurability(sources,gamesText,year,through){
@@ -286,3 +289,54 @@ async function loadDurabilityV5(){
 // Release identity: fixed source revision, never visitor clock.
 function installReleaseIdentity(){const h=document.querySelector('header h1')||document.querySelector('h1');if(!h||document.getElementById('hr-release-identity'))return;const e=document.createElement('div');e.id='hr-release-identity';e.style.cssText='font-size:11px;color:#94a6b7;margin:4px 0';e.textContent='V5 beta · Build 2026-12-11 · Source ea0f9f0';h.insertAdjacentElement('afterend',e);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installReleaseIdentity);else installReleaseIdentity();
+
+function draftRadarRows(draft, draftSeason, through, kickoff, injury) {
+  const { meta, players: sample } = draft;
+  if (draft.status !== 'Success' || meta?.type !== 'PPR' || meta.teams !== 12 ||
+      !meta.start_date?.startsWith(draftSeason + '-') ||
+      !meta.end_date?.startsWith(draftSeason + '-') || !Array.isArray(sample)) {
+    throw Error('ADP sample does not match the requested season and format');
+  }
+  const positions = ['QB', 'RB', 'WR', 'TE'];
+  const draftPicks = sample.filter(player => positions.includes(player.position) &&
+    player.name && Number.isFinite(player.adp) && player.adp > 0);
+  if (draftPicks.length < 100 || positions.some(pos => !draftPicks.some(pick => pick.position === pos))) {
+    throw Error('Prior-season ADP sample is incomplete');
+  }
+  const claimed = new Set();
+  const aliases = new Map([['hollywoodbrown', 'marquisebrown'], ['joshuapalmer', 'joshpalmer']]);
+  const ranked = aggregates.filter(player => market.has(player.id));
+  const perGame = player => Math.round(player.total / player.n * 100) / 100;
+  const evidence = player => {
+    if (!player) return {};
+    const availability = injury.get(player.id);
+    const rate = player.n && Number.isFinite(player.total) ? perGame(player) : null;
+    return {
+      games: player.n,
+      ppg: rate,
+      rateRank: rate !== null && player.n >= 4
+        ? 1 + ranked.filter(other => other.pos === player.pos && other.n >= 4 && perGame(other) > rate).length
+        : null,
+      injury: availability?.n ? {missed: availability.missed, covered: availability.n} : null
+    };
+  };
+  const rows = draftPicks.map(pick => {
+    const name = identityKey(pick.name);
+    const key = aliases.get(name) ?? name;
+    const candidates = aggregates.filter(player => player.pos === pick.position &&
+      [player.name, player.fullName].some(name => identityKey(name) === key));
+    const player = candidates.length === 1 ? candidates[0] : null;
+    if (player && claimed.has(player.id)) throw Error('Duplicate ADP match for ' + pick.name);
+    if (player) claimed.add(player.id);
+    const finish = player ? market.get(player.id)?.rank ?? null : null;
+    const drafted = 1 + draftPicks.filter(other => other.position === pick.position && other.adp < pick.adp).length;
+    return {id: player?.id ?? null, name: player?.name ?? pick.name, pos: pick.position, adp: pick.adp, drafted, finish, ...evidence(player)};
+  });
+  for (const player of aggregates) {
+    const finish = market.get(player.id)?.rank;
+    if (finish && !claimed.has(player.id)) {
+      rows.push({id: player.id, name: player.name, pos: player.pos, adp: null, drafted: null, finish, ...evidence(player)});
+    }
+  }
+  return {season: draftSeason, through, start: meta.start_date, end: meta.end_date, overlapsSeason: Boolean(kickoff && meta.end_date >= kickoff), rows};
+}
