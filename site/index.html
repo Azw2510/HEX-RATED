@@ -168,7 +168,7 @@ nav button.active {
 .lineup-group .is-starter .lean-player { font-size: clamp(17px, 4.5vw, 24px); }
 .lineup-group .lean-score small { display: block; text-align: right; font-size: 10px; }
 
-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .status-line[hidden] { display: none; }
 body:has(#app:empty) .snowfall { display: none; }
 .roadmap { margin-top: 16px; }
@@ -225,6 +225,23 @@ body:has(#app:empty) .snowfall { display: none; }
   .brand-mark { width: 40px; }
   .atlas-credit { gap: 4px; }
 }
+
+.draft-radar { margin-top: 16px; }
+.radar-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.radar-filters label { flex: 1 1 130px; min-width: 0; color: var(--muted); font-size: 12px; }
+.radar-filters input, .radar-filters select {
+  width: 100%; min-height: 42px; margin-top: 4px; padding: 8px;
+  color: var(--ink); border: 1px solid var(--line); font-size: 16px;
+}
+.radar-table td, .radar-table th { padding: 10px 5px; vertical-align: top; }
+.radar-table td:not(:first-child) { white-space: nowrap; }
+.radar-table details { margin-top: 3px; color: var(--muted); font-size: 11px; }
+.radar-table summary { cursor: pointer; }
+.radar-table details p { margin: 4px 0 0; }
+.draft-radar a { color: var(--accent); }
+@media (max-width: 480px) {
+  nav #coming-soon { grid-column: 1 / -1; }
+}
 </style></head><body>
 <div class="snowfall" aria-hidden="true">
   <span style="--x:3%;--size:3px;--duration:8s;--delay:-2s;--opacity:0.4;--drift:14px"></span>
@@ -247,7 +264,7 @@ body:has(#app:empty) .snowfall { display: none; }
     <div class="wordmark"><span class="brand-mark" aria-hidden="true">⬡</span><h1>HEX-RATED</h1></div>
     <div class="atlas-credit"><span aria-hidden="true">🤖</span><span>Powered by <strong>Atlas</strong></span></div>
   </header>
-  <nav aria-label="Fantasy tools"><button id="draft">Compare</button><button id="weekly">Start / Sit</button><button id="rosters">Rosters</button><button id="coming-soon">Coming Soon</button></nav>
+  <nav aria-label="Fantasy tools"><button id="draft">Compare</button><button id="weekly">Start / Sit</button><button id="rosters">Rosters</button><button id="draft-radar">Draft Radar</button><button id="coming-soon">Coming Soon</button></nav>
   <div class="status-line" hidden><details><summary id="published">Loading player data…</summary><p class="note" id="data-note">Beta · Ratings and estimates are experimental.</p></details></div>
   <div id="app"></div>
   <figure class="atlas-art">
@@ -298,6 +315,79 @@ function seasonStatClasses(values, row) {
 function renderStatsView(){if(!statView)return;const sel=current(), entries=sel.map((i,j)=>({i,j})).filter(x=>x.i!==null);if(!entries.length){closeStats();return}const selected=entries.find(x=>x.j===statView.j)||entries[0], shown=statView.compare?entries:[selected];app.innerHTML=`<section class="panel statsPage"><div class="controls"><button onclick="closeStats()">← Back</button><button onclick="statView.compare=!statView.compare;renderStatsView()">${statView.compare?'Single player':'Compare'}</button></div><h2>${statView.compare?'Season stats':`<span style="color:${colors[selected.j]}">${esc(players[selected.i][0])}</span> · Season stats`}</h2><p class="note">${season} · Full PPR</p>${statView.compare?'':`<div class="identity">${portrait(selected.i)}<div><small>HEX-SCORE</small><div style="font-size:28px;font-weight:800">${ovr(selected.i)??'—'}</div><small>${players[selected.i][4]?'Partial score':rated(selected.i)?'Demo score':'Unrated'}</small></div></div><select aria-label="Select player statistics" onchange="statView.j=Number(this.value);renderStatsView()">${entries.map(x=>`<option value="${x.j}" ${x.j===selected.j?'selected':''}>${esc(players[x.i][0])}</option>`).join('')}</select>`}<div class="scroll statsScroll"><table class="statsTable"><thead><tr><th>Statistic</th>${shown.map(x=>`<th style="color:${colors[x.j]}">${esc(players[x.i][0])}</th>`).join('')}</tr></thead><tbody>${statLabels.map((l,k)=>{const vals=shown.map(x=>statRows(x.i)[k]),classes=seasonStatClasses(vals,k);return `<tr><td>${l}</td>${vals.map((value,j)=>`<td class="${classes[j]}">${fmtStat(value)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>${shown.map(x=>seasonPerformanceChart(x.i,x.j)).join("")}<p class="note">Total TDs includes passing, rushing, and receiving. ADP and advanced metrics are unavailable.</p></section>`}
 function portrait(i){const r=roster.find(r=>r.i===i),url=r?.photo;if(!url)return '<span class="portrait" aria-label="No player portrait available" style="display:grid;place-items:center;color:#94a6b7;font-size:24px">♙</span>';return `<img class="portrait" src="${esc(url)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`}
 function showAxis(k){const d=document.getElementById('axis-'+k);if(d){d.closest('.model-details').open=true;d.open=true;d.scrollIntoView({block:'nearest',behavior:'smooth'});}}
+let draftRadar = null;
+let radarFilters = {season: null, search: '', position: '', sort: 'adp'};
+
+function renderDraftRadar() {
+  const leagues = draftRadar ?? [];
+  const selected = leagues.find(league => league.season === radarFilters.season) ??
+    leagues.find(league => league.season === season - 1) ?? leagues[0];
+  const library = selected ? `<div class="radar-filters">
+    <label>Season<select id="radar-season" aria-label="Season">${leagues.map(league => `<option value="${league.season}" ${league === selected ? 'selected' : ''}>${league.season}</option>`).join('')}</select></label>
+    <label>Player<input type="search" id="radar-search" value="${esc(radarFilters.search)}" placeholder="Search players"></label>
+    <label>Position<select id="radar-position" aria-label="Position">${['','QB','RB','WR','TE'].map(pos => `<option value="${pos}" ${pos === radarFilters.position ? 'selected' : ''}>${pos || 'All positions'}</option>`).join('')}</select></label>
+    <label>Sort<select id="radar-sort" aria-label="Sort">${[['adp','Draft order'],['rise','Biggest risers'],['fall','Biggest fallers']].map(([value, label]) => `<option value="${value}" ${value === radarFilters.sort ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+  </div>
+  <p class="note">${selected.season} · 12-team full PPR · ${selected.through === 18 ? 'Final regular season' : 'Through Week ' + selected.through}</p>
+  <div class="scroll"><table class="radar-table">
+    <thead><tr><th scope="col">Player</th><th scope="col">ADP</th><th scope="col">${selected.through === 18 ? 'Finish' : 'Rank'}</th><th scope="col" title="Position spots gained or lost">Change</th></tr></thead>
+    <tbody id="radar-results"></tbody>
+  </table></div>
+  <p class="note">Change compares draft rank and scoring rank within the same position. A dash means data is missing. Per-game ranks require four recorded games. Injury evidence covers only documented games.</p>
+  <p class="note">ADP sample ${esc(selected.start)} to ${esc(selected.end)}${selected.overlapsSeason ? ' (includes regular-season dates)' : ''} from <a href="https://fantasyfootballcalculator.com/adp/ppr/12-team/all/${selected.season}">Fantasy Football Calculator</a>. Scoring and injury records from <a href="https://github.com/nflverse/nflverse-data/releases">nflverse</a>.</p>`
+    : `<p class="note" role="status">${draftRadar === null ? 'Loading draft history…' : 'Draft history is currently unavailable.'}</p>`;
+  app.innerHTML = `<section class="panel draft-radar"><h2>Draft Radar</h2>${library}</section>`;
+  if (!selected) return;
+  document.getElementById('radar-season').onchange = event => {
+    radarFilters.season = Number(event.target.value);
+    renderDraftRadar();
+    document.getElementById('radar-season').focus();
+  };
+  for (const [id,key] of [['search','search'],['position','position'],['sort','sort']]) {
+    document.getElementById('radar-'+id).oninput = event => {
+      radarFilters[key] = event.target.value;
+      showDraftRadarRows(selected);
+    };
+  }
+  showDraftRadarRows(selected);
+}
+
+function showDraftRadarRows(league) {
+  const query = identityKey(radarFilters.search);
+  const prior = draftRadar.find(year => year.season === league.season - 1);
+  const priorRanks = new Map((prior?.rows ?? []).filter(player => player.id && player.finish)
+    .map(player => [player.id, player.finish]));
+  const rows = league.rows.filter(player => (!radarFilters.position || player.pos === radarFilters.position) &&
+    identityKey(player.name).includes(query)).map(player => ({
+    ...player,
+    delta: player.drafted && player.finish ? player.drafted - Number(player.finish.slice(player.pos.length)) : null
+  }));
+  const byAdp = (a,b) => (a.adp ?? Infinity) - (b.adp ?? Infinity) || a.name.localeCompare(b.name);
+  rows.sort((a,b) => {
+    if (radarFilters.sort === 'adp') return byAdp(a,b);
+    if (a.delta === null || b.delta === null) return Number(a.delta === null) - Number(b.delta === null) || byAdp(a,b);
+    return (radarFilters.sort === 'rise' ? b.delta - a.delta : a.delta - b.delta) || byAdp(a,b);
+  });
+  document.getElementById('radar-results').innerHTML = rows.map(player => {
+    const {drafted, adp, finish, delta, injury} = player;
+    const change = delta === null ? '—' : delta > 0 ? '+' + delta : String(delta);
+    const availability = injury
+      ? `${injury.missed} documented injury absences in ${injury.covered} covered games.`
+      : 'Injury coverage unavailable.';
+    const priorRank = priorRanks.get(player.id);
+    const previous = priorRank ? ` ${prior.season} finish: ${priorRank}.` : '';
+    const rate = player.rateRank ? ` · ${player.pos}${player.rateRank} by PPR/game` : '';
+    const production = Number.isFinite(player.ppg)
+      ? `${player.games} recorded games · ${fmtStat(player.ppg)} PPR/game${rate}.`
+      : 'Per-game production unavailable.';
+    return `<tr><td><strong>${esc(player.name)}</strong> <small>${esc(player.pos)}</small>
+      <details><summary>Context</summary><p>${esc(production)} ${esc(availability)}${esc(previous)}</p></details></td>
+      <td>${adp === null ? '—' : `<strong>#${fmtStat(adp)}</strong><br><small>${esc(player.pos)}${drafted}</small>`}</td>
+      <td>${esc(finish ?? '—')}</td>
+      <td class="${delta > 0 ? 'value-best' : delta < 0 ? 'value-worst' : 'value-mid'}">${change}</td></tr>`;
+  }).join('') || '<tr><td colspan="4">No matching players.</td></tr>';
+}
+
 function renderRoadmap() {
   app.innerHTML = `<section class="panel roadmap" aria-label="Coming Soon">
     <h2>Hydra Shards</h2>
@@ -305,10 +395,6 @@ function renderRoadmap() {
       <article class="roadmap-card">
         <h3>Pick ’Em</h3>
         <p>Our predicted winner for every NFL game, with matchup insights for pick’em pools and betting research.</p>
-      </article>
-      <article class="roadmap-card">
-        <h3>Draft Radar</h3>
-        <p>Compare HEX-SCORE with average draft position to spot value picks.</p>
       </article>
       <article class="roadmap-card">
         <h3>Injury Watch</h3>
@@ -332,9 +418,10 @@ function render(){if(statView){renderStatsView();return}document.querySelectorAl
   if (selected) button.setAttribute('aria-current', 'page');
   else button.removeAttribute('aria-current');
 });
-document.querySelector('.status-line').hidden = !mode || mode === 'coming-soon';
+document.querySelector('.status-line').hidden = !mode || mode === 'coming-soon' || mode === 'draft-radar';
 document.querySelector('.atlas-art').hidden = Boolean(mode);
 if (!mode) { app.replaceChildren(); return; }
+if (mode === 'draft-radar') { renderDraftRadar(); return; }
 if (mode === 'coming-soon') { renderRoadmap(); return; }
 if(mode==='weekly'){renderWeekly();return}if(mode==='data'){renderData();return}if(mode==='rosters'){renderRoster();return}if(mode==='board'){app.innerHTML='<section class="panel"><h2>HEX-SCORE rankings</h2><p class="note">Sorted by HR, not draft value. Imported ratings are partial when inputs are missing; legacy demo scores are labeled.</p>'+players.map((p,i)=>i).filter(rated).sort((a,b)=>(ovr(b)??-1)-(ovr(a)??-1)).map((i,j)=>`<div class="rank"><span class="pos">${j+1}</span><strong>${esc(players[i][0])} <small>${esc(players[i][1])}</small></strong><span class="num">${ovr(i)??'—'} <small>${players[i][4]?'Data · '+players[i][2].filter(Number.isFinite).length+'/6':'Demo'}</small></span></div>`).join('')+'</section>';return}
 let weekly=mode==='weekly',sel=current(),labels=weekly?weeklyLabs:sel.some(i=>i!==null&&players[i][1]==='QB')?['Durability','Volume','Passing','Scoring','Rushing','Protection']:labs,has=i=>i!==null&&(weekly?!!demos[i]:rated(i)),score=i=>weekly?demos[i].s:players[i][2],rating=i=>weekly?avg(score(i),ww):ovr(i),active=sel.map((i,j)=>({i,j})).filter(x=>has(x.i));let pt=(v,j)=>[180+105*v/99*Math.sin(j*Math.PI/3),145-105*v/99*Math.cos(j*Math.PI/3)],poly=s=>s.map((v,j)=>pt(v,j).join(',')).join(' ');
@@ -454,11 +541,11 @@ function renderWeekly(){const profiles=new Map(publishedWeekly),sel=weekPicks,ac
 
 
 let publishedWeekly=[],publishedAge=Infinity;
-async function loadPublished(){const el=document.getElementById('published');try{const r=await fetch('./data/snapshot.json',{cache:'no-cache'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schema!==1||!d.players?.length||!d.aggregates?.length||!d.weekly?.length||!d.publishedAt)throw Error('Invalid snapshot');season=d.season;targetWeek=d.targetWeek;players.splice(0,players.length,...d.players);roster=d.roster;aggregates=d.aggregates;market=new Map(d.market);history=d.history;schedule=d.schedule;publishedWeekly=d.weekly;rosterMessage=`Published directory · ${roster.length} entries · ${new Set(roster.map(x=>x.team)).size}/32 teams`;picks.fill(null);weekPicks.fill(null);const age=Date.now()-Date.parse(d.publishedAt);publishedAge=age;el.textContent = `Week ${targetWeek}${age > 86400000 ? ' · Data may be stale' : ''}`;
-document.getElementById('data-note').textContent = `Updated ${new Date(d.publishedAt).toLocaleString()} · ${season} data through Week ${d.through}. Beta ratings and estimates are experimental.`;render();}catch(e){el.textContent='Published data unavailable. Please check back later. '+e.message;}}
+async function loadPublished(){const el=document.getElementById('published');try{const r=await fetch('./data/snapshot.json',{cache:'no-cache'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schema!==1||!d.players?.length||!d.aggregates?.length||!d.weekly?.length||!d.publishedAt)throw Error('Invalid snapshot');draftRadar=Array.isArray(d.draftRadar)?d.draftRadar:[];season=d.season;targetWeek=d.targetWeek;players.splice(0,players.length,...d.players);roster=d.roster;aggregates=d.aggregates;market=new Map(d.market);history=d.history;schedule=d.schedule;publishedWeekly=d.weekly;rosterMessage=`Published directory · ${roster.length} entries · ${new Set(roster.map(x=>x.team)).size}/32 teams`;picks.fill(null);weekPicks.fill(null);const age=Date.now()-Date.parse(d.publishedAt);publishedAge=age;el.textContent = `Week ${targetWeek}${age > 86400000 ? ' · Data may be stale' : ''}`;
+document.getElementById('data-note').textContent = `Updated ${new Date(d.publishedAt).toLocaleString()} · ${season} data through Week ${d.through}. Beta ratings and estimates are experimental.`;render();}catch(e){draftRadar=[];el.textContent='Published data unavailable. Please check back later. '+e.message;if(mode==='draft-radar')renderDraftRadar();}}
 
 players.splice(0);
-for(const m of ['draft','weekly','rosters','coming-soon'])document.getElementById(m).onclick=()=>{statView=null;mode=m;render()};render();loadPublished();
+for(const m of ['draft','weekly','rosters','draft-radar','coming-soon'])document.getElementById(m).onclick=()=>{statView=null;mode=m;render()};render();loadPublished();
 
 function playoffRecommendation(active) {
   const notice = message => `<section class="lineup-call"><h3>Lineup call</h3><p class="note">${message}</p></section>`;
